@@ -37,9 +37,9 @@ class ZeroAsIntFormatter(ScalarFormatter):
 TRIALS = ["10102026_CeDiv_Leva_test02", "10212026_CeDiv_Leva_test03", "10312026_CeDiv_Leva_test04"]
 # (folder name, panel title)
 DOSES = [("control", "LEV 0 mM"), ("p0125", "LEV 0.0125 mM"), ("p025", "LEV 0.025 mM")]
-# Order and styling follow the earlier per-trial *_line.png plots (tab10 colours, then dashed squares).
-STRAINS = ["CX11314", "JU258", "DL238", "MY23", "JT11398", "JU775", "CB4856", "EG4725", "ED3017", "LKC34",
-           "MY16", "N2"]
+# Alphabetical strain order (own colour/marker assignment and legend order), matching Fig 5.
+STRAINS = ["CB4856", "CX11314", "DL238", "ED3017", "EG4725", "JT11398", "JU258", "JU775", "LKC34", "MY16",
+           "MY23", "N2"]
 CSV_NAME = "activity_by_time_ActValS_by_condition_data.csv"
 
 

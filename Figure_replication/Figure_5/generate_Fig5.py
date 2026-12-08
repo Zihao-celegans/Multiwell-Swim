@@ -8,6 +8,8 @@ Traits normalized to each strain's own 0 mM control (the *_delta / *_ratio trait
 (the control is its own reference), so they are drawn at the treated doses only, as in the H2 analysis.
 The *_raw traits (range, t_p<N>, slope_rec on the raw activity) are defined at every dose, 0 mM included.
 auc_norm is kept in the exported data but not plotted.
+By default k_rec (slope_rec) and t_10 / t_90 (t_p10, t_p90) are also left out to keep the figure short
+(--hide_traits to choose others, --show_all to plot everything); the row letters follow the rows shown.
 
 Input: the per-well trait tables written by `Ce_div_set_analysis\\curve_traits.py`
 (<trial>\\traits\\curve_traits_ActValS_per_well.csv).
@@ -32,9 +34,9 @@ from matplotlib.ticker import MaxNLocator, ScalarFormatter
 
 TRIALS = ["10102026_CeDiv_Leva_test02", "10212026_CeDiv_Leva_test03", "10312026_CeDiv_Leva_test04"]
 CSV_NAME = os.path.join("traits", "curve_traits_ActValS_per_well.csv")
-# Same strain order and styling as Fig 3.
-STRAINS = ["CX11314", "JU258", "DL238", "MY23", "JT11398", "JU775", "CB4856", "EG4725", "ED3017", "LKC34",
-           "MY16", "N2"]
+# Alphabetical strain order (own colour/marker assignment, dodge position and legend order; not the Fig 3 order).
+STRAINS = ["CB4856", "CX11314", "DL238", "ED3017", "EG4725", "JT11398", "JU258", "JU775", "LKC34", "MY16",
+           "MY23", "N2"]
 # Same trait lists as Ce_div_set_analysis\broad_sense_H2.R (normalized traits have no 0 mM value).
 RAW_TRAITS = ["A0", "auc", "auc_norm", "slope_init", "slope_final",
               "range_raw", "slope_rec_raw", "t_p10_raw", "t_p50_raw", "t_p90_raw"]
@@ -53,6 +55,11 @@ TRAIT_ORDER = ["A0", "A0_delta", "A0_ratio",
                "t_p10_raw", "t_p10_delta", "t_p10_ratio",
                "t_p50_raw", "t_p50_delta", "t_p50_ratio",
                "t_p90_raw", "t_p90_delta", "t_p90_ratio"]
+
+# Trait families (base names) left out of the official figure to keep it short; --show_all restores them.
+HIDDEN_TRAITS = ["slope_rec", "t_p10", "t_p90"]
+PAGE_WIDTH = 7.5  # in
+ROW_HEIGHT = 10.0 / 9  # in per row of panels (the full figure: 9 rows on a 10 in page)
 
 # Trait symbol (mathtext) and its own subscript; the normalization adds Delta (delta) or r (ratio), raw adds nothing.
 SYMBOLS = {"A0": (r"\mathit{A}", "0"), "auc": (r"\mathrm{AUC}", ""),
@@ -117,10 +124,17 @@ def main():
     src.add_argument("--base_dir", help="Folder that contains the trial folders")
     src.add_argument("--data", help="Per-trial means CSV written by --export_data")
     p.add_argument("--export_data", default=None, help="Save the per-trial strain means to a CSV (with --base_dir)")
-    p.add_argument("--traits", nargs="+", default=TRAIT_ORDER, help="Traits to plot, in panel order (default: all)")
+    p.add_argument("--traits", nargs="+", default=None,
+                   help="Traits to plot, in panel order (default: every trait of TRAIT_ORDER except --hide_traits)")
+    p.add_argument("--hide_traits", nargs="*", default=HIDDEN_TRAITS, metavar="BASE",
+                   help="Trait families left out of the default panel order, by base name (all of the raw / delta / "
+                        "ratio versions), e.g. slope_rec t_p10 t_p90. Ignored with --traits. "
+                        f"Default: {' '.join(HIDDEN_TRAITS)}")
+    p.add_argument("--show_all", action="store_true", help="Show every trait (same as an empty --hide_traits)")
     p.add_argument("--ncols", type=int, default=3, help="Panels per row")
-    p.add_argument("--size", type=float, nargs=2, default=[7.5, 10.0], metavar=("W", "H"),
-                   help="Size of the whole figure, inches (fixed; nothing is cropped)")
+    p.add_argument("--size", type=float, nargs=2, default=None, metavar=("W", "H"),
+                   help=f"Size of the whole figure, inches (fixed; nothing is cropped). Default: {PAGE_WIDTH} wide, "
+                        f"{ROW_HEIGHT:.3f} high per row of panels")
     p.add_argument("--dodge", type=float, default=0.6,
                    help="Total horizontal spread of the strains around each dose, as a fraction of the dose spacing")
     p.add_argument("--start_pad", type=float, default=0.12,
@@ -145,6 +159,9 @@ def main():
             os.makedirs(os.path.dirname(os.path.abspath(args.export_data)), exist_ok=True)
             means.to_csv(args.export_data, index=False, float_format="%.6g")
 
+    if args.traits is None:
+        hidden = set() if args.show_all else set(args.hide_traits)
+        args.traits = [t for t in TRAIT_ORDER if t not in hidden and t.rpartition("_")[0] not in hidden]
     unknown = set(args.traits) - set(means["trait"])
     if unknown:
         raise SystemExit(f"Unknown trait(s): {sorted(unknown)}")
@@ -166,7 +183,8 @@ def main():
 
     n_panels = len(args.traits)
     nrows = math.ceil(n_panels / args.ncols)
-    fig, axes = plt.subplots(nrows, args.ncols, figsize=args.size, squeeze=False)
+    size = args.size or (PAGE_WIDTH, ROW_HEIGHT * nrows)
+    fig, axes = plt.subplots(nrows, args.ncols, figsize=size, squeeze=False)
     flat = axes.ravel()
     narrow_axes = []
     numeral_by_col = {}
@@ -239,8 +257,14 @@ def main():
         elif offset:
             raise SystemExit(f"Unexpected y offset text {offset!r} in panel {trait}")
 
-    # Strain legend across the top, in rows of --legend_ncol entries
+    # Strain legend across the top, in rows of --legend_ncol entries. fig.legend() fills column-major (top to bottom in
+    # a column before moving to the next one); reorder the handles so that the entries read alphabetically row-major
+    # (left to right, then down) instead.
     handles, labels = flat[0].get_legend_handles_labels()
+    nrow = math.ceil(len(labels) / args.legend_ncol)
+    order = [r * args.legend_ncol + c for c in range(args.legend_ncol) for r in range(nrow)
+             if r * args.legend_ncol + c < len(labels)]
+    handles, labels = [handles[i] for i in order], [labels[i] for i in order]
     fig.legend(handles, labels, loc="upper center", ncol=args.legend_ncol, frameon=False,
                fontsize=10, handlelength=1.5, labelspacing=0.5, columnspacing=1.0,
                borderaxespad=0.1, handler_map=handler_map)

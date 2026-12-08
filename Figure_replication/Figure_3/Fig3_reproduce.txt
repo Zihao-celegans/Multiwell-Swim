@@ -5,6 +5,7 @@ Output: one file per panel, each 2.37 in wide x 3.0 in tall (fixed page size; 17
   same y range in all three panels:
   Fig3A (0 mM), Fig3B (0.0125 mM), Fig3C (0.025 mM)  (.svg + .png, 300 dpi)
   The strain legend sits inside Fig3C (upper right, 8 pt, over the empty area above the low treated curves).
+  Strain colour/marker and legend order are alphabetical, matching Fig 5.
 Script: generate_Fig3.py.  data/Fig3_data.csv = per-trial strain means behind the plot.
 
 Data: ActValS (activity_by_time.py --by_condition --export_csv) of the three official trials only

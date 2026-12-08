@@ -1,7 +1,9 @@
 Figure 6 - broad-sense heritability (H2) of the curve traits by trait version, coloured by levamisole dose (9 trait groups x 3 versions x 3 doses)
 ==============================================================================================================
 
-Output: Fig6.svg (+ Fig6.png, 300 dpi), page 7.5 x 7.5 in (fixed, --size); 3 x 3 panels A-I, one panel per trait symbol of Fig 5
+Output: Fig6.svg (+ Fig6.png, 300 dpi), page 7.5 x 5.0 in (fixed; default --size = 7.5 wide, 2.5 in per row of panels); official figure shows 6 of the 9 trait groups (6 panels A-F, 3 x 2),
+  k_rec, t_10 and t_90 hidden by default to keep it short, matching Fig 5 (--hide_traits, default "slope_rec t_p10 t_p90");
+  add --show_all to restore all 9 panels (3 x 3, A-I). Panel letters follow the panels shown. One panel per trait symbol of Fig 5
   (A_0, R, AUC, k_init, k_final, k_rec, t_10, t_50, t_90; same order as the rows of Fig 5, row by row).
   x axis of a panel = the three versions of the trait, labelled with the full math symbols, e.g. A_0, A_{0,Δ}, A_{0,r}
   (Δ = control-subtracted, r = control-divided, no extra subscript = raw activity); no symbol above the y axis.
@@ -27,5 +29,11 @@ auc_norm is not shown.
 Command (run from this folder; pandas + matplotlib; Arial must be installed):
 python generate_Fig6.py --base_dir "C:\Users\jl200\Dropbox\JHU_2026_spring\Multiwell_swim\Data_Backup\My_Passport_6TB_Andersen_Lab_1" --export_data data\Fig6_data.csv --dpi 300 --also_png --output_prefix Fig6
 
-Redraw without the trial folders:
+Redraw without the trial folders (official figure: k_rec, t_10, t_90 panels hidden):
 python generate_Fig6.py --data data\Fig6_data.csv --dpi 300 --also_png --output_prefix Fig6
+
+All 9 trait groups (3 x 3 panels A-I, 7.5 x 7.5 in):
+python generate_Fig6.py --data data\Fig6_data.csv --show_all --dpi 300 --also_png --output_prefix Fig6_all
+
+Hide other trait groups (base names: A0 range auc slope_init slope_final slope_rec t_p10 t_p50 t_p90):
+python generate_Fig6.py --data data\Fig6_data.csv --hide_traits slope_rec

@@ -1,12 +1,16 @@
 Figure 5 - curve traits of the CeDiv strains across levamisole dose (27 traits x 12 strains x 3 doses, 3 trials)
 ==============================================================================================================
 
-Output: Fig5.svg (+ Fig5.png, 300 dpi), page 7.5 x 10 in (fixed, --size); 3 panels per row (layout of the merged H2 plot), one panel per trait, 9 rows,
-  each row = raw / delta / ratio version of a trait; strain legend (no title) on top in two rows.
-  Panel labels are math symbols with units above each y axis: A_0, R (range), AUC, k_init, k_final, k_rec (slopes), t_10 / t_50 / t_90;
+Output: Fig5.svg (+ Fig5.png, 300 dpi), page 7.5 x 6.67 in (fixed; default --size = 7.5 wide, 10/9 in per row of panels); 3 panels per row (layout of the merged H2 plot), one panel per trait, 6 rows,
+  each row = raw / delta / ratio version of a trait; strain legend (no title) on top, in rows of --legend_ncol (default
+  6) entries read alphabetically left to right then top to bottom; strains and their colour/marker/dodge order are
+  alphabetical (not the Fig 3 order, though Fig 3 now matches Fig 5's colour/marker assignment).
+  Official figure shows 18 of the 27 traits: k_rec, t_10 and t_90 are hidden by default to keep it short (--hide_traits, default
+  "slope_rec t_p10 t_p90"); add --show_all to restore all 27 traits (9 rows, A-I, page 7.5 x 10 in). Row letters follow the rows shown.
+  Panel labels are math symbols with units above each y axis: A_0, R (range), AUC, k_init, k_final, t_50 (shown); k_rec, t_10, t_90 (hidden by default);
   subscript Δ = control-subtracted (delta), r = control-divided (ratio), no extra subscript = raw activity.
-  Row order: A_0, R, AUC, k_init, k_final, k_rec, t_10, t_50, t_90. x label: "LEV dose (mM)".
-  Panel tags: bold row letter A-I at the left page edge (first column only); a plain column numeral just left of every
+  Row order (shown): A_0, R, AUC, k_init, k_final, t_50 (full figure: A_0, R, AUC, k_init, k_final, k_rec, t_10, t_50, t_90). x label: "LEV dose (mM)".
+  Panel tags: bold row letter A-F (A-I with --show_all) at the left page edge (first column only); a plain column numeral just left of every
   y axis: (i) raw, (ii) delta, (iii) ratio.
   auc_norm is calculated and kept in data/Fig5_data.csv but not plotted.
 Script: generate_Fig5.py.  data/Fig5_data.csv = per-trial strain means (trial, strain, dose_mM, trait, value, n_wells) behind the plot.
@@ -27,8 +31,14 @@ activity curve and are shown at all three doses.
 Command (run from this folder; pandas + matplotlib; Arial must be installed):
 python generate_Fig5.py --base_dir "C:\Users\jl200\Dropbox\JHU_2026_spring\Multiwell_swim\Data_Backup\My_Passport_6TB_Andersen_Lab_1" --export_data data\Fig5_data.csv --dpi 300 --also_png --output_prefix Fig5
 
-Redraw without the trial folders:
+Redraw without the trial folders (official figure: k_rec, t_10, t_90 hidden):
 python generate_Fig5.py --data data\Fig5_data.csv --dpi 300 --also_png --output_prefix Fig5
+
+All 27 traits (9 rows A-I, 7.5 x 10 in):
+python generate_Fig5.py --data data\Fig5_data.csv --show_all --dpi 300 --also_png --output_prefix Fig5_all
+
+Hide other trait families (base names, e.g. A0 range auc slope_init slope_final slope_rec t_p10 t_p50 t_p90):
+python generate_Fig5.py --data data\Fig5_data.csv --hide_traits slope_rec
 
 Subset of traits for the main figure, e.g.:
 python generate_Fig5.py --data data\Fig5_data.csv --traits auc A0_ratio range_raw range_ratio --ncols 2
