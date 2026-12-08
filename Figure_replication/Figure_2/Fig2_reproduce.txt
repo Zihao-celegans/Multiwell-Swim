@@ -100,16 +100,19 @@ Image processing (per panel)
 2. Both frames converted to grayscale by averaging the color channels, cropped to a square
    around the well (half-width = ROI radius, --pad 1.0). No other filtering or resampling
    (images drawn with nearest-neighbour interpolation).
-3. Intensity-change map = (T0 - T1) / (T0 + T1), normalized as in activity_analysis.py but signed, so it
-   runs from -1 to 1 (pixels with T0 + T1 = 0 are set to 0). |change| < 0.05 (--thresh) is set to 0
-   (noise removal). (--diff_method absolute gives T0 - T1 in gray levels instead, thresh 10, sat 40.)
-4. Color coding: black at 0; linear ramp to pure red (T0 brighter) / pure blue (later frame
-   brighter) at |change| = 0.4 (--sat); fully saturated beyond that.
+3. Intensity-change map = abs((T0 - T1) / (T0 + T1)), the unsigned normalization of
+   activity_analysis.py (sign is not meaningful for this metric, so it is rectified to a
+   magnitude), running from 0 to 1 (pixels with T0 + T1 = 0 are set to 0). |change| < 0.05
+   (--thresh) is set to 0 (noise removal). (--diff_method absolute gives the signed T0 - T1
+   in gray levels instead, thresh 10, sat 40, still red/blue.)
+4. Color coding: black at 0; linear ramp to pure red at |change| = 0.4 (--sat); fully
+   saturated beyond that. (--diff_method absolute keeps the sign, ramping to pure red (T0
+   brighter) / pure blue (later frame brighter) instead.)
 5. Merge: the map's brightness is the per-pixel opacity over the raw base image, where the
    base is the mean of the two frames (--gain 1, no brightness scaling). Unchanged pixels
    therefore show the raw gray image.
-6. Color bar: symmetric and shared by all 16 panels, spanning +/- the largest |change| in
-   the figure (-0.80 to 0.80; difference range across panels was -0.758 to 0.805), labeled
+6. Color bar: shared by all 16 panels, spanning 0 to the largest |change| in the figure
+   (0 to 0.805; difference range across panels was 0 to 0.805), labeled
    "Normalized intensity change". Black region = change below the noise threshold; colors are
    saturated from 0.4 to the ends.
 
@@ -120,11 +123,12 @@ unchanged pixels show the raw grayscale image rather than black.
 Parameters (all as passed above)
 --------------------------------
 --dt 3               seconds between T0 and T1
---thresh 0.05        noise threshold (normalized change, -1..1)
+--thresh 0.05        noise threshold (normalized change, 0..1 magnitude)
 --sat 0.4            saturation point (normalized change)
 --gain 1             base image brightness (1 = as acquired)
 --view merged        (map = difference map only, raw = single frame)
---diff_method normalized  (default; "absolute" = T0 - T1 in gray levels, with --thresh 10 --sat 40)
+--diff_method normalized  (default; unsigned, red only; "absolute" = signed T0 - T1 in gray
+                     levels, red/blue, with --thresh 10 --sat 40)
 --size 3.56 3.147    width x height in inches
 --margins            left right top bottom gap (inches)
 --bar_offset         grid -> color bar (inches)

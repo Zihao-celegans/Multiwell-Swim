@@ -18,11 +18,13 @@ redraws the figure from that folder alone, with no videos, layout file or ROI
 files (see Fig2_reproduce.txt).
 
 Each panel is built in two steps. (1) The intensity-change map is T0 - T1 (T1 = T0 + dt,
-default 3 s), normalized by default as (T0 - T1) / (T0 + T1), from -1 to 1 (as in
-activity_analysis.py); --diff_method absolute gives the plain gray-level difference instead.
-It is denoised by zeroing changes below +/-thresh (default 0.05; 10 gray levels for absolute),
-then color-coded, saturating at +/-sat (default 0.4; 40 for absolute): red where the T0 frame
-is brighter, blue where the later frame is brighter, black for no (or sub-noise) change.
+default 3 s), normalized by default as abs((T0 - T1) / (T0 + T1)), from 0 to 1 (the unsigned
+normalization of activity_analysis.py; sign does not matter for this metric, so it is rectified
+to a magnitude); --diff_method absolute gives the plain signed gray-level difference instead.
+It is denoised by zeroing changes below thresh (default 0.05; 10 gray levels for absolute),
+then color-coded, saturating at sat (default 0.4; 40 for absolute): red for the change
+magnitude (normalized method), or red where the T0 frame is brighter / blue where the later
+frame is brighter (absolute method); black for no (or sub-noise) change.
 (2) The map is blended into the raw image, using the map's brightness as opacity, so
 no-change pixels show the raw grayscale. The color bar applies to the intensity-change map
 only. Use --view map for the difference map alone.
@@ -136,9 +138,11 @@ def crop_well_frames(avi: str, roi_path: str, well: str, frame_idxs: list, pad: 
 def denoise_diff(img_t0, img_t1, thresh: float, method: str = "absolute"):
     """Intensity change T0 - T1 with noise removed.
 
-    method "absolute": difference in gray levels.
-    method "normalized": (T0 - T1) / (T0 + T1), in [-1, 1] (the normalization used in
-    activity_analysis.py, but signed; pixels with T0 + T1 = 0 are set to 0).
+    method "absolute": difference in gray levels (signed: positive = T0 brighter).
+    method "normalized": abs((T0 - T1) / (T0 + T1)), in [0, 1] (the unsigned normalization used
+    in activity_analysis.py; pixels with T0 + T1 = 0 are set to 0). The sign is not meaningful for
+    this metric (it only measures how much a pixel moved, not a brightening/darkening direction),
+    so it is rectified to a magnitude.
     Changes smaller than `thresh` in magnitude are set to 0 (no change).
     """
     a = img_t0.astype(np.float32)
@@ -147,6 +151,7 @@ def denoise_diff(img_t0, img_t1, thresh: float, method: str = "absolute"):
     if method == "normalized":
         total = a + b
         diff = np.divide(diff, total, out=np.zeros_like(diff), where=total > 0)
+        diff = np.abs(diff)
     diff[np.abs(diff) < thresh] = 0
     return diff
 
@@ -155,8 +160,9 @@ def change_to_rgb(diff, thresh: float, sat: float):
     """Map intensity change to RGB (float, [0, 1]): blue <- black -> red.
 
     Black for |change| <= thresh (including the 0-change noise plateau), then
-    brightening linearly to pure red (T0 brighter) / pure blue (later frame
-    brighter) at |change| = sat; beyond sat the color stays fully saturated.
+    brightening linearly to pure red (T0 brighter, or any magnitude of change for the
+    rectified "normalized" method) / pure blue (later frame brighter; only reachable with
+    the signed "absolute" method) at |change| = sat; beyond sat the color stays fully saturated.
     Works on arrays and is used for both the image and the color bar.
     """
     diff = np.asarray(diff, dtype=np.float32)
@@ -292,10 +298,11 @@ def main():
     p.add_argument("--frame", type=int, default=0, help="Frame index (T0) within each video")
     p.add_argument("--dt", type=float, default=3.0, help="Seconds between the T0 and T1 frames")
     p.add_argument("--diff_method", choices=["absolute", "normalized"], default="normalized",
-                   help="normalized: (T0 - T1) / (T0 + T1), from -1 to 1 (the normalization of activity_analysis.py); "
-                        "absolute: T0 - T1 in gray levels")
+                   help="normalized: abs((T0 - T1) / (T0 + T1)), from 0 to 1 (the unsigned normalization of "
+                        "activity_analysis.py; shown in red only, sign is not meaningful for this metric); "
+                        "absolute: signed T0 - T1 in gray levels (red/blue)")
     p.add_argument("--sat", type=float, default=None,
-                   help="Change at which the color saturates to pure red/blue "
+                   help="Change at which the color saturates to pure red (normalized) or red/blue (absolute) "
                         "(gray levels, default 40; normalized: default 0.4)")
     p.add_argument("--thresh", type=float, default=None,
                    help="Noise level: |change| below this is set to 0 (black) in the difference map "
@@ -354,16 +361,17 @@ def main():
     if args.sat is None:
         args.sat = 0.4 if normalized else 40
     # Step 1: denoised intensity-change maps, one shared scale for all panels.
-    # Changes below +/-thresh are zeroed (black); colors saturate at +/-sat. The
-    # color bar spans +/-(largest |change|), so the saturated plateaus beyond +/-sat are visible.
+    # Changes below thresh are zeroed (black); colors saturate at sat. The color bar spans the
+    # largest |change| (0 to lim for the rectified "normalized" method, -lim to lim for "absolute"),
+    # so the saturated plateau beyond sat is visible.
     diffs = [[denoise_diff(a, b, args.thresh, args.diff_method) for a, b in row] for row in grid]
     flat = [d for row in diffs for d in row]
     lim = max(float(np.abs(d).max()) for d in flat)
-    dmin, dmax = -lim, lim
+    dmin, dmax = (0.0, lim) if normalized else (-lim, lim)
     print(f"True difference range across panels: {min(float(d.min()) for d in flat):g} to "
-          f"{max(float(d.max()) for d in flat):g}; color bar: +/-{lim:g}")
+          f"{max(float(d.max()) for d in flat):g}; color bar: {'0 to ' if normalized else '+/-'}{lim:g}")
     bar_cmap = ListedColormap(change_to_rgb(np.linspace(dmin, dmax, 512), args.thresh, args.sat))
-    ticks = [dmin, 0.0, dmax]
+    ticks = [dmin, dmax] if normalized else [dmin, 0.0, dmax]
 
     nrow, ncol = len(args.doses), len(args.times)
     fig_w, fig_h = (args.size + [None])[:2]
