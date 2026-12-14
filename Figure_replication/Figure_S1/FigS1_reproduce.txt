@@ -1,0 +1,32 @@
+Figure S1 - image-processing steps of the activity analysis (one well, frame pair 1 s apart)
+==========================================================================================
+
+Output: FigS1.svg (+ FigS1.png, 300 dpi), page 7.5 x 2.2 in, all text Arial 8 pt (live <text>, Arial must be installed to view);
+  panel letters A-E bold 12 pt. No general title or panel titles; color bars only under A and C.
+  A  frame A (raw gray level, 0-255)                       color bar: Intensity, 0-255 (ticks 0, 85, 170, 255 = even thirds, set in the script)
+  B  frame B = frame A + 5 frames (1 s at 5 fps)           same 0-255 scale as A, no color bar
+  C  normalized difference |A-B|/(A+B), black at 0 -> pure white at 0.9 (white up to 1)   color bar: Intensity change, 0-1
+  D  Gaussian-smoothed difference, shown 0 to its maximum (3.70), no color bar
+  E  smoothed difference > 0.6 (binary mask), no color bar
+Script: generate_FigS1.py (imports activity_analysis.py from the repository root, so run it from a repository checkout;
+  needs numpy, scipy, matplotlib, opencv-python).
+Based on demo\demo_image_transformation.py (same maths and display ranges), minus the titles, plus letters and color bars.
+
+Data: data\FigS1_frames\ = the two raw frames cropped to the well as lossless 8-bit grayscale PNGs (frame_A.png, frame_B.png,
+  401 x 401 px) + manifest.csv. Panels C-E are computed from them: the difference is pixel-wise, so the difference of the cropped
+  frames equals the cropped difference used by the pipeline; smoothing is then done on the crop (as in activity_analysis._roi_activity).
+
+Source: video0000 11-16-11.avi, 09062026_CeDiv_Pyrantel_test01\control, well D6, frames 0 and 5
+  (E:\MultiWell_swim\09062026_CeDiv_Pyrantel_test01\control; not available on every computer).
+  The frames in data\FigS1_frames were taken from the earlier demo images (..\Swim_0909\video0000 11-16-11_demo\well_D6\
+  1_frame_a_raw.png, 2_frame_b_raw.png), which were saved with a 0-255 display range, i.e. without loss of the 8-bit values.
+
+Parameters: noise_threshold 0.6, gaussian_std 0.9 (activity_analysis.py defaults); kernel exp(-r / sigma^2), 11 x 11, not normalized.
+
+Command (redraw, no video needed; run from this folder):
+python generate_FigS1.py --frames data\FigS1_frames --dpi 300 --also_png --output FigS1.svg
+
+From the video (also rewrites data\FigS1_frames):
+python generate_FigS1.py --video "E:\MultiWell_swim\09062026_CeDiv_Pyrantel_test01\control\video0000 11-16-11.avi" --roi "E:\MultiWell_swim\09062026_CeDiv_Pyrantel_test01\control\video0000 11-16-11_output\video0000 11-16-11_roi_info.json" --well D6 --frame_a 0 --frame_b 5 --export_frames data\FigS1_frames --dpi 300 --also_png --output FigS1.svg
+
+Environment: Python 3.13, matplotlib 3.10.8, opencv 4.13.0, Windows.
